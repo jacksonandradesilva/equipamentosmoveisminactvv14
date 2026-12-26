@@ -4,6 +4,15 @@ import { hasSupabaseEnv, supabase } from './lib/supabaseClient';
 
 export const AVARIAS_STORAGE_KEY = 'Gestao_Avarias_Veiculo_Data';
 const CHECKLIST_STORAGE_KEY = 'Checklist_Veiculo_Data';
+const STATUS_VEICULOS_STORAGE_KEY = 'Status_Veiculos_Data';
+
+const VEICULO_STATUS_LABELS = {
+  liberado: 'LIBERADO',
+  parado: 'PARADO',
+  preventiva: 'PREVENTIVA',
+  falta_peca: 'FALTA DE PECA',
+  aguardando_mao_obra: 'AGUARDANDO MAO DE OBRA'
+};
 
 const STATUS_AVARIA_OPTIONS = [
   { value: 'aberta', label: 'Aberta' },
@@ -202,6 +211,8 @@ export default function GestaoAvariasPage({
   formatDateTime
 }) {
   const [avarias, setAvarias] = useState([]);
+  const [statusVeiculos, setStatusVeiculos] = useState([]);
+  const [filtroVeiculoStatus, setFiltroVeiculoStatus] = useState('');
   const [formData, setFormData] = useState(createEmptyAvariaForm);
   const [fotosForm, setFotosForm] = useState([]);
   const [editandoId, setEditandoId] = useState(null);
@@ -220,7 +231,49 @@ export default function GestaoAvariasPage({
 
   useEffect(() => {
     void carregarAvarias();
+    void carregarStatusVeiculos();
   }, []);
+
+  function carregarStatusVeiculosLocais() {
+    const raw = localStorage.getItem(STATUS_VEICULOS_STORAGE_KEY);
+    if (!raw) {
+      setStatusVeiculos([]);
+      return;
+    }
+
+    try {
+      const parsed = JSON.parse(raw);
+      setStatusVeiculos(Array.isArray(parsed) ? parsed : []);
+    } catch {
+      setStatusVeiculos([]);
+    }
+  }
+
+  async function carregarStatusVeiculos() {
+    if (hasSupabaseEnv && supabase) {
+      const { data, error } = await supabase
+        .from('status_veiculos')
+        .select('*')
+        .order('id', { ascending: false });
+
+      if (!error && Array.isArray(data)) {
+        setStatusVeiculos(
+          data.map((row) => ({
+            id: row.id,
+            veiculo: row.veiculo ?? '',
+            status: row.status ?? 'liberado',
+            motivo: row.motivo ?? '',
+            qualPeca: row.qual_peca ?? '',
+            dataInicio: row.data_inicio ?? '',
+            dataFim: row.data_fim ?? ''
+          }))
+        );
+        return;
+      }
+    }
+
+    carregarStatusVeiculosLocais();
+  }
 
   useEffect(() => {
     if (avarias.length === 0) {
@@ -638,9 +691,23 @@ export default function GestaoAvariasPage({
     return { total, abertas, emAndamento, resolvidas, criticas };
   }, [avarias]);
 
+  const statusPorVeiculoMap = useMemo(() => {
+    const mapa = new Map();
+    statusVeiculos.forEach((item) => {
+      const chave = (item.veiculo || '').trim().toLowerCase();
+      if (chave && !mapa.has(chave)) {
+        mapa.set(chave, item);
+      }
+    });
+    return mapa;
+  }, [statusVeiculos]);
+
   const avariasFiltradas = useMemo(() => {
     const termo = busca.trim().toLowerCase();
     return avarias.filter((item) => {
+      if (filtroVeiculoStatus && (item.veiculo || '').trim().toLowerCase() !== filtroVeiculoStatus) {
+        return false;
+      }
       if (filtroStatus !== 'TODOS' && item.status !== filtroStatus) {
         return false;
       }
@@ -658,7 +725,7 @@ export default function GestaoAvariasPage({
       }
       return true;
     });
-  }, [avarias, busca, filtroStatus, filtroPrioridade, filtroOrigem]);
+  }, [avarias, busca, filtroStatus, filtroPrioridade, filtroOrigem, filtroVeiculoStatus]);
 
   const avariaSelecionada = useMemo(
     () => avarias.find((item) => item.id === selecionadaId) ?? null,
@@ -713,6 +780,74 @@ export default function GestaoAvariasPage({
             <strong>{resumo.criticas}</strong>
           </article>
         </div>
+      </div>
+
+      <div className="relatorio-form-card">
+        <div className="checklist-section-header">
+          <div>
+            <h3>Status Atual dos Veiculos (Conexao com Status Veiculos)</h3>
+            <p className="checklist-hint">
+              Clique em um veiculo para filtrar suas avarias abaixo ou atualize na pagina Status Veiculos.
+            </p>
+          </div>
+          <div className="avarias-top-actions">
+            {filtroVeiculoStatus && (
+              <button
+                type="button"
+                className="btn-secondary btn-small"
+                onClick={() => setFiltroVeiculoStatus('')}
+              >
+                Limpar filtro de veiculo
+              </button>
+            )}
+            <Link to="/status-veiculos" className="btn-secondary btn-small avarias-link-btn">
+              Abrir Status Veiculos
+            </Link>
+          </div>
+        </div>
+
+        {statusVeiculos.length === 0 ? (
+          <p className="empty">
+            Nenhum veiculo cadastrado em Status Veiculos ainda.
+          </p>
+        ) : (
+          <div className="avarias-veiculos-status-grid">
+            {statusVeiculos.map((sv) => {
+              const chave = (sv.veiculo || '').trim().toLowerCase();
+              const ativo = filtroVeiculoStatus === chave;
+              const avariasAbertasVeiculo = avarias.filter(
+                (av) => (av.veiculo || '').trim().toLowerCase() === chave && av.status !== 'resolvida'
+              ).length;
+
+              return (
+                <button
+                  key={sv.id}
+                  type="button"
+                  className={`avarias-veiculo-status-card ${ativo ? 'card-selecionado' : ''}`}
+                  onClick={() => setFiltroVeiculoStatus(ativo ? '' : chave)}
+                >
+                  <div className="avarias-veiculo-card-top">
+                    <strong>{sv.veiculo}</strong>
+                    <span className={`checklist-badge sv-status-${sv.status}`}>
+                      {VEICULO_STATUS_LABELS[sv.status] || sv.status}
+                    </span>
+                  </div>
+                  <div className="avarias-veiculo-card-info">
+                    {sv.status === 'parado' && sv.motivo && <small>Motivo: {sv.motivo}</small>}
+                    {sv.status === 'falta_peca' && sv.qualPeca && <small>Peca: {sv.qualPeca}</small>}
+                    {(sv.status === 'parado' || sv.status === 'preventiva') && (sv.dataInicio || sv.dataFim) && (
+                      <small>
+                        Periodo: {sv.dataInicio ? formatDateOnly(sv.dataInicio) : '-'} ate{' '}
+                        {sv.dataFim ? formatDateOnly(sv.dataFim) : '-'}
+                      </small>
+                    )}
+                    <small>Avarias pendentes: {avariasAbertasVeiculo}</small>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       <div className="relatorio-form-card">
@@ -996,16 +1131,19 @@ export default function GestaoAvariasPage({
                 <th>ID</th>
                 <th>Origem</th>
                 <th>Veiculo</th>
+                <th>Status Veiculo</th>
                 <th>Avaria</th>
                 <th>Data</th>
                 <th>Prioridade</th>
-                <th>Status</th>
+                <th>Status Avaria</th>
                 <th>Fotos</th>
                 <th>Acoes</th>
               </tr>
             </thead>
             <tbody>
-              {avariasFiltradas.map((item) => (
+              {avariasFiltradas.map((item) => {
+                const statusVeiculoAtual = statusPorVeiculoMap.get((item.veiculo || '').trim().toLowerCase());
+                return (
                 <tr key={item.id} className={item.id === selecionadaId ? 'selected-row' : ''}>
                   <td>#{item.id}</td>
                   <td>
@@ -1016,6 +1154,15 @@ export default function GestaoAvariasPage({
                     </span>
                   </td>
                   <td>{item.veiculo}</td>
+                  <td>
+                    {statusVeiculoAtual ? (
+                      <span className={`checklist-badge sv-status-${statusVeiculoAtual.status}`}>
+                        {VEICULO_STATUS_LABELS[statusVeiculoAtual.status] || statusVeiculoAtual.status}
+                      </span>
+                    ) : (
+                      <span className="checklist-badge badge-na">Sem status</span>
+                    )}
+                  </td>
                   <td>{item.titulo}</td>
                   <td>{formatDateOnly(item.dataOcorrencia)}</td>
                   <td>
@@ -1060,7 +1207,8 @@ export default function GestaoAvariasPage({
                     </div>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -1167,4 +1315,3 @@ export default function GestaoAvariasPage({
     </section>
   );
 }
-
