@@ -1435,3 +1435,58 @@ tbody tr:hover {
   gap: 0.15rem;
   color: var(--muted);
 }
+
+.mapa-avarias-panel {
+  display: grid;
+  gap: 1rem;
+}
+
+.mapa-avarias-layout {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 1rem;
+  align-items: start;
+}
+
+.mapa-veiculo-select-row {
+  display: grid;
+  gap: 0.35rem;
+  margin-bottom: 0.65rem;
+}
+
+.mapa-svg-wrap {
+  margin: 0.65rem 0;
+  padding: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-surface);
+  background: var(--surface-muted);
+}
+
+.mapa-veiculo-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.mapa-zonas-botoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.mapa-historico-zona {
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.mapa-historico-zona h4 {
+  margin: 0 0 0.5rem;
+  color: var(--primary);
+}
+
+@media (max-width: 900px) {
+  .mapa-avarias-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
