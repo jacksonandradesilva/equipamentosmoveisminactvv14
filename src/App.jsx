@@ -5,6 +5,7 @@ import ChecklistVeiculoPage from './ChecklistVeiculoPage';
 import GestaoAvariasPage from './GestaoAvariasPage';
 import ControleMensalChecklistPage from './ControleMensalChecklistPage';
 import StatusVeiculosPage from './StatusVeiculosPage';
+import MapaAvariasPage from './MapaAvariasPage';
 
 const STORAGE_KEY = 'Status_Mina_Data';
 const JPS_STORAGE_KEY = 'Status_Mina_JPs_Data';
@@ -23,7 +24,8 @@ const DEFAULT_PAGE_ACCESS = {
   checklistVeiculo: false,
   gestaoAvarias: false,
   controleMensalChecklist: false,
-  statusVeiculos: false
+  statusVeiculos: false,
+  mapaAvarias: false
 };
 const DEFAULT_STATUS_ACTIONS = {
   editar: false,
@@ -220,7 +222,8 @@ function getAdminAccess() {
     checklistVeiculo: true,
     gestaoAvarias: true,
     controleMensalChecklist: true,
-    statusVeiculos: true
+    statusVeiculos: true,
+    mapaAvarias: true
   };
 }
 
@@ -244,7 +247,8 @@ function fromAcessoRowToPageAccess(row) {
     checklistVeiculo: Boolean(row?.acesso_checklist_veiculo),
     gestaoAvarias: Boolean(row?.acesso_gestao_avarias),
     controleMensalChecklist: Boolean(row?.acesso_controle_mensal_checklist),
-    statusVeiculos: Boolean(row?.acesso_status_veiculos)
+    statusVeiculos: Boolean(row?.acesso_status_veiculos),
+    mapaAvarias: Boolean(row?.acesso_mapa_avarias)
   };
 }
 
@@ -310,6 +314,10 @@ function getLandingPath(pageAccess, statusActions, isAdmin) {
 
   if (pageAccess.statusVeiculos) {
     return '/status-veiculos';
+  }
+
+  if (pageAccess.mapaAvarias) {
+    return '/mapa-avarias';
   }
 
   return '/sem-acesso';
@@ -390,6 +398,11 @@ function Navegacao({ onLogout, isAdmin, pageAccess }) {
       {(isAdmin || pageAccess.statusVeiculos) && (
         <Link to="/status-veiculos" className="tab-link">
           Status Veiculos
+        </Link>
+      )}
+      {(isAdmin || pageAccess.mapaAvarias) && (
+        <Link to="/mapa-avarias" className="tab-link">
+          Mapa de Avarias
         </Link>
       )}
       {isAdmin && (
@@ -599,7 +612,7 @@ function AdminPage({ currentUserEmail, onRegistrarHistorico }) {
     const { data, error } = await supabase
       .from('acessos_sistema')
       .select(
-        'id, email, status, solicitado_em, liberado_em, liberado_por, acesso_dashboard, acesso_registros, acesso_jps_cadastro, acesso_jps_status, acesso_jps_status_previsto, acesso_status, acesso_status_previsto, acesso_relatorios, acesso_checklist_veiculo, acesso_gestao_avarias, acesso_controle_mensal_checklist, acesso_status_veiculos, pode_editar_status, pode_excluir_status'
+        'id, email, status, solicitado_em, liberado_em, liberado_por, acesso_dashboard, acesso_registros, acesso_jps_cadastro, acesso_jps_status, acesso_jps_status_previsto, acesso_status, acesso_status_previsto, acesso_relatorios, acesso_checklist_veiculo, acesso_gestao_avarias, acesso_controle_mensal_checklist, acesso_status_veiculos, acesso_mapa_avarias, pode_editar_status, pode_excluir_status'
       )
       .order('solicitado_em', { ascending: false });
 
@@ -629,6 +642,7 @@ function AdminPage({ currentUserEmail, onRegistrarHistorico }) {
         acesso_gestao_avarias: Boolean(item.acesso_gestao_avarias),
         acesso_controle_mensal_checklist: Boolean(item.acesso_controle_mensal_checklist),
         acesso_status_veiculos: Boolean(item.acesso_status_veiculos),
+        acesso_mapa_avarias: Boolean(item.acesso_mapa_avarias),
         pode_editar_status: Boolean(item.pode_editar_status),
         pode_excluir_status: Boolean(item.pode_excluir_status)
       };
@@ -737,6 +751,7 @@ function AdminPage({ currentUserEmail, onRegistrarHistorico }) {
           acesso_gestao_avarias: false,
           acesso_controle_mensal_checklist: false,
           acesso_status_veiculos: false,
+          acesso_mapa_avarias: false,
           pode_editar_status: false,
           pode_excluir_status: false
         }),
@@ -770,7 +785,8 @@ function AdminPage({ currentUserEmail, onRegistrarHistorico }) {
       !draft.acesso_checklist_veiculo &&
       !draft.acesso_gestao_avarias &&
       !draft.acesso_controle_mensal_checklist &&
-      !draft.acesso_status_veiculos
+      !draft.acesso_status_veiculos &&
+      !draft.acesso_mapa_avarias
     ) {
       setErroSolicitacoes('Selecione ao menos uma pagina para acesso.');
       return;
@@ -795,6 +811,7 @@ function AdminPage({ currentUserEmail, onRegistrarHistorico }) {
         acesso_gestao_avarias: draft.acesso_gestao_avarias,
         acesso_controle_mensal_checklist: draft.acesso_controle_mensal_checklist,
         acesso_status_veiculos: draft.acesso_status_veiculos,
+        acesso_mapa_avarias: draft.acesso_mapa_avarias,
         pode_editar_status: draft.pode_editar_status,
         pode_excluir_status: draft.pode_excluir_status,
         liberado_por: normalizeEmail(currentUserEmail)
@@ -971,6 +988,16 @@ function AdminPage({ currentUserEmail, onRegistrarHistorico }) {
                             }
                           />
                           Status Veiculos
+                        </label>
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={Boolean(permissoesDraft[item.id]?.acesso_mapa_avarias)}
+                            onChange={(event) =>
+                              onPermissaoChange(item.id, 'acesso_mapa_avarias', event.target.checked)
+                            }
+                          />
+                          Mapa de Avarias
                         </label>
                       </div>
                     </td>
@@ -2945,6 +2972,20 @@ function AppContent({ onLogout, isAdmin, currentUserEmail, pageAccess, statusAct
           }
         />
         <Route
+          path="/mapa-avarias"
+          element={
+            isAdmin || pageAccess.mapaAvarias ? (
+              <MapaAvariasPage
+                currentUserEmail={currentUserEmail}
+                onRegistrarHistorico={onRegistrarHistorico}
+                formatDateOnly={formatDateOnly}
+              />
+            ) : (
+              <Navigate to={landingPath} replace />
+            )
+          }
+        />
+        <Route
           path="/admin"
           element={
             isAdmin ? (
@@ -3021,7 +3062,7 @@ export default function App() {
     const { data, error } = await supabase
       .from('acessos_sistema')
       .select(
-        'status, acesso_dashboard, acesso_registros, acesso_jps_cadastro, acesso_jps_status, acesso_jps_status_previsto, acesso_status, acesso_status_previsto, acesso_relatorios, acesso_checklist_veiculo, acesso_gestao_avarias, acesso_controle_mensal_checklist, acesso_status_veiculos, pode_editar_status, pode_excluir_status'
+        'status, acesso_dashboard, acesso_registros, acesso_jps_cadastro, acesso_jps_status, acesso_jps_status_previsto, acesso_status, acesso_status_previsto, acesso_relatorios, acesso_checklist_veiculo, acesso_gestao_avarias, acesso_controle_mensal_checklist, acesso_status_veiculos, acesso_mapa_avarias, pode_editar_status, pode_excluir_status'
       )
       .eq('email', email)
       .maybeSingle();
@@ -3069,7 +3110,8 @@ export default function App() {
       !acessos.checklistVeiculo &&
       !acessos.gestaoAvarias &&
       !acessos.controleMensalChecklist &&
-      !acessos.statusVeiculos
+      !acessos.statusVeiculos &&
+      !acessos.mapaAvarias
     ) {
       return {
         ok: false,
@@ -3295,6 +3337,7 @@ export default function App() {
       acesso_gestao_avarias: false,
       acesso_controle_mensal_checklist: false,
       acesso_status_veiculos: false,
+      acesso_mapa_avarias: false,
       pode_editar_status: false,
       pode_excluir_status: false,
       liberado_em: isAdminEmail(email) ? new Date().toISOString() : null,
