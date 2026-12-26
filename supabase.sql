@@ -115,6 +115,7 @@ alter table public.acessos_sistema add column if not exists acesso_status_previs
 alter table public.acessos_sistema add column if not exists acesso_relatorios boolean not null default false;
 alter table public.acessos_sistema add column if not exists acesso_checklist_veiculo boolean not null default false;
 alter table public.acessos_sistema add column if not exists acesso_gestao_avarias boolean not null default false;
+alter table public.acessos_sistema add column if not exists acesso_controle_mensal_checklist boolean not null default false;
 alter table public.acessos_sistema add column if not exists pode_editar_status boolean not null default false;
 alter table public.acessos_sistema add column if not exists pode_excluir_status boolean not null default false;
 
