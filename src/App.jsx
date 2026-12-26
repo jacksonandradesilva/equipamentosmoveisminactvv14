@@ -594,6 +594,7 @@ function AdminPage({ currentUserEmail, onRegistrarHistorico }) {
   const [erroSolicitacoes, setErroSolicitacoes] = useState('');
   const [mensagemSolicitacoes, setMensagemSolicitacoes] = useState('');
   const [processandoId, setProcessandoId] = useState(null);
+  const [apagandoDadosVeiculos, setApagandoDadosVeiculos] = useState(false);
 
   useEffect(() => {
     void carregarSolicitacoes();
@@ -734,6 +735,74 @@ function AdminPage({ currentUserEmail, onRegistrarHistorico }) {
     await carregarSolicitacoes();
   }
 
+  async function apagarTodosDadosVeiculos() {
+    if (!isAdminEmail(currentUserEmail)) {
+      setErroSolicitacoes('Apenas o administrador principal pode executar esta limpeza.');
+      return;
+    }
+
+    const confirmou = window.confirm(
+      'ATENCAO: Isso vai apagar TODOS os dados de Checklist de Veiculo, Controle Mensal, Gestao de Avarias, Mapa de Avarias e Status dos Veiculos (no Supabase e localmente). Deseja continuar?'
+    );
+
+    if (!confirmou) {
+      return;
+    }
+
+    const palavraConfirmacao = window.prompt('Para confirmar a exclusao definitiva, digite APAGAR:');
+    if ((palavraConfirmacao || '').trim().toUpperCase() !== 'APAGAR') {
+      setErroSolicitacoes('Limpeza geral cancelada: confirmacao nao digitada.');
+      return;
+    }
+
+    setApagandoDadosVeiculos(true);
+    setErroSolicitacoes('');
+    setMensagemSolicitacoes('');
+
+    const errosSupabase = [];
+
+    if (hasSupabaseEnv && supabase) {
+      const { error: errAvarias } = await supabase.from('avarias_veiculos').delete().not('id', 'is', null);
+      if (errAvarias) {
+        errosSupabase.push(`avarias_veiculos: ${errAvarias.message}`);
+      }
+
+      const { error: errChecklists } = await supabase.from('checklists_veiculo').delete().not('id', 'is', null);
+      if (errChecklists) {
+        errosSupabase.push(`checklists_veiculo: ${errChecklists.message}`);
+      }
+
+      const { error: errStatus } = await supabase.from('status_veiculos').delete().not('id', 'is', null);
+      if (errStatus) {
+        errosSupabase.push(`status_veiculos: ${errStatus.message}`);
+      }
+    }
+
+    localStorage.removeItem('Checklist_Veiculo_Data');
+    localStorage.removeItem('Gestao_Avarias_Veiculo_Data');
+    localStorage.removeItem('Status_Veiculos_Data');
+
+    if (errosSupabase.length > 0) {
+      setErroSolicitacoes(
+        `Dados locais removidos, mas houve falha em tabela(s) do Supabase: ${errosSupabase.join(' | ')}`
+      );
+      setApagandoDadosVeiculos(false);
+      return;
+    }
+
+    await onRegistrarHistorico({
+      email: currentUserEmail,
+      acao: 'limpeza_geral_veiculos',
+      detalhes:
+        'Apagados todos os dados de Checklist Veiculo, Controle Mensal, Gestao de Avarias, Mapa de Avarias e Status Veiculos'
+    });
+
+    setMensagemSolicitacoes(
+      'Todos os dados de Checklist Veiculo, Controle Mensal, Gestao de Avarias, Mapa de Avarias e Status dos Veiculos foram apagados com sucesso (Supabase e local).'
+    );
+    setApagandoDadosVeiculos(false);
+  }
+
   function onPermissaoChange(itemId, campo, valor) {
     setPermissoesDraft((prev) => ({
       ...prev,
@@ -842,6 +911,27 @@ function AdminPage({ currentUserEmail, onRegistrarHistorico }) {
       <Link to="/admin/historico" className="tab-link">
         Ver historico de acessos e edicoes
       </Link>
+
+      {isAdminEmail(currentUserEmail) && (
+        <div className="relatorio-form-card" style={{ marginTop: '0.75rem', marginBottom: '0.75rem' }}>
+          <h3>Limpeza Geral de Dados dos Veiculos (Admin)</h3>
+          <p>
+            Apaga definitivamente todos os registros de <strong>Checklist de Veiculo</strong>,{' '}
+            <strong>Controle Mensal</strong>, <strong>Gestao de Avarias</strong>, <strong>Mapa de Avarias</strong> e{' '}
+            <strong>Status dos Veiculos</strong> no Supabase e no navegador.
+          </p>
+          <div className="actions">
+            <button
+              type="button"
+              className="danger"
+              onClick={apagarTodosDadosVeiculos}
+              disabled={apagandoDadosVeiculos}
+            >
+              {apagandoDadosVeiculos ? 'Apagando dados...' : 'Apagar todos os dados de Veiculos (Supabase + Local)'}
+            </button>
+          </div>
+        </div>
+      )}
 
       {mensagemSolicitacoes && <p className="feedback success">{mensagemSolicitacoes}</p>}
       {erroSolicitacoes && <p className="feedback error">{erroSolicitacoes}</p>}
