@@ -1295,8 +1295,70 @@ tbody tr:hover {
   white-space: pre-line;
 }
 
+.mensal-panel {
+  display: grid;
+  gap: 1rem;
+}
+
+.mensal-calendario-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.mensal-dia-card {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.55rem;
+  border-radius: var(--radius-surface);
+  border: 1px solid var(--line);
+  text-align: left;
+  cursor: pointer;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.mensal-dia-card .mensal-dia-num {
+  font-size: 0.75rem;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.mensal-dia-card strong {
+  font-size: 0.88rem;
+}
+
+.mensal-dia-card small {
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.mensal-dia-card.dia-vazio {
+  background: var(--surface-muted);
+  opacity: 0.75;
+}
+
+.mensal-dia-card.dia-conforme {
+  background: #eef9f1;
+  border-color: var(--status-released);
+}
+
+.mensal-dia-card.dia-avaria {
+  background: #fff3f3;
+  border-color: var(--status-stopped);
+}
+
+.mensal-dia-card.dia-selecionado {
+  outline: 2px solid var(--primary);
+}
+
 @media (max-width: 600px) {
   .avarias-kpis {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mensal-calendario-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
