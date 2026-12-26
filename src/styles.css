@@ -893,6 +893,28 @@ tbody tr:hover {
   .checklist-item-row {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  .checklist-detalhe-item {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .checklist-filtros-group {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .checklist-filtros-group input,
+  .checklist-filtros-group select {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .checklist-upload-label,
+  .avarias-link-btn {
+    min-height: 44px;
+    width: 100%;
+  }
 }
 
 .checklist-panel {
@@ -902,7 +924,7 @@ tbody tr:hover {
 
 .checklist-kpis {
   display: grid;
-  grid-template-columns: repeat(4, minmax(140px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 0.65rem;
 }
 
@@ -1235,7 +1257,7 @@ tbody tr:hover {
 
 .avarias-kpis {
   display: grid;
-  grid-template-columns: repeat(5, minmax(130px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
   gap: 0.65rem;
 }
 
@@ -1371,7 +1393,7 @@ tbody tr:hover {
 
 .status-veiculos-kpis {
   display: grid;
-  grid-template-columns: repeat(6, minmax(120px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   gap: 0.65rem;
 }
 
