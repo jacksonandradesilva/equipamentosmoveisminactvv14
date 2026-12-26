@@ -1354,11 +1354,84 @@ tbody tr:hover {
 }
 
 @media (max-width: 600px) {
-  .avarias-kpis {
+  .avarias-kpis,
+  .status-veiculos-kpis {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .mensal-calendario-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+.status-veiculos-panel {
+  display: grid;
+  gap: 1rem;
+}
+
+.status-veiculos-kpis {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(120px, 1fr));
+  gap: 0.65rem;
+}
+
+.sv-status-liberado {
+  background: var(--status-released);
+}
+
+.sv-status-parado {
+  background: var(--status-stopped);
+}
+
+.sv-status-preventiva {
+  background: var(--status-preventive);
+}
+
+.sv-status-falta_peca {
+  background: var(--status-material);
+}
+
+.sv-status-aguardando_mao_obra {
+  background: var(--status-labor);
+}
+
+.avarias-veiculos-status-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 0.65rem;
+  margin-top: 0.75rem;
+}
+
+.avarias-veiculo-status-card {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-surface);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.avarias-veiculo-status-card:hover {
+  background: var(--status-row-hover);
+}
+
+.avarias-veiculo-status-card.card-selecionado {
+  outline: 2px solid var(--primary);
+  background: var(--status-row-selected);
+}
+
+.avarias-veiculo-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.avarias-veiculo-card-info {
+  display: grid;
+  gap: 0.15rem;
+  color: var(--muted);
 }
