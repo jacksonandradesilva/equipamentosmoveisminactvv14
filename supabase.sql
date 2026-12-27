@@ -118,7 +118,10 @@ alter table public.acessos_sistema add column if not exists acesso_gestao_avaria
 alter table public.acessos_sistema add column if not exists acesso_controle_mensal_checklist boolean not null default false;
 alter table public.acessos_sistema add column if not exists acesso_status_veiculos boolean not null default false;
 alter table public.acessos_sistema add column if not exists acesso_mapa_avarias boolean not null default false;
+alter table public.acessos_sistema add column if not exists pode_ver_status boolean not null default false;
 alter table public.acessos_sistema add column if not exists pode_editar_status boolean not null default false;
+alter table public.acessos_sistema add column if not exists pode_resolver_status boolean not null default false;
+alter table public.acessos_sistema add column if not exists pode_excluir_status boolean not null default false;
 alter table public.acessos_sistema add column if not exists pode_excluir_status boolean not null default false;
 
 alter table public.acessos_sistema enable row level security;
