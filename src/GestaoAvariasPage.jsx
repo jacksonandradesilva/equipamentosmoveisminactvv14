@@ -867,7 +867,7 @@ export default function GestaoAvariasPage({
                 name="veiculo"
                 type="text"
                 required
-                placeholder="Ex.: Hilux 04 / ABC-1234"
+                placeholder="Ex.: JP123"
                 value={formData.veiculo}
                 onChange={onInputChange}
               />
@@ -926,7 +926,7 @@ export default function GestaoAvariasPage({
                 id="avariaRespTratativa"
                 name="responsavelTratativa"
                 type="text"
-                placeholder="Oficina / Mecanico / Lider"
+                placeholder="Supervisor"
                 value={formData.responsavelTratativa}
                 onChange={onInputChange}
               />
