@@ -28,7 +28,9 @@ const DEFAULT_PAGE_ACCESS = {
   mapaAvarias: false
 };
 const DEFAULT_STATUS_ACTIONS = {
+  ver: false,
   editar: false,
+  resolver: false,
   excluir: false
 };
 
@@ -229,7 +231,9 @@ function getAdminAccess() {
 
 function getAdminStatusActions() {
   return {
+    ver: true,
     editar: true,
+    resolver: true,
     excluir: true
   };
 }
@@ -254,7 +258,9 @@ function fromAcessoRowToPageAccess(row) {
 
 function fromAcessoRowToStatusActions(row) {
   return {
+    ver: Boolean(row?.pode_ver_status),
     editar: Boolean(row?.pode_editar_status),
+    resolver: Boolean(row?.pode_resolver_status),
     excluir: Boolean(row?.pode_excluir_status)
   };
 }
@@ -613,7 +619,7 @@ function AdminPage({ currentUserEmail, onRegistrarHistorico }) {
     const { data, error } = await supabase
       .from('acessos_sistema')
       .select(
-        'id, email, status, solicitado_em, liberado_em, liberado_por, acesso_dashboard, acesso_registros, acesso_jps_cadastro, acesso_jps_status, acesso_jps_status_previsto, acesso_status, acesso_status_previsto, acesso_relatorios, acesso_checklist_veiculo, acesso_gestao_avarias, acesso_controle_mensal_checklist, acesso_status_veiculos, acesso_mapa_avarias, pode_editar_status, pode_excluir_status'
+        'id, email, status, solicitado_em, liberado_em, liberado_por, acesso_dashboard, acesso_registros, acesso_jps_cadastro, acesso_jps_status, acesso_jps_status_previsto, acesso_status, acesso_status_previsto, acesso_relatorios, acesso_checklist_veiculo, acesso_gestao_avarias, acesso_controle_mensal_checklist, acesso_status_veiculos, acesso_mapa_avarias, pode_ver_status, pode_editar_status, pode_resolver_status, pode_excluir_status'
       )
       .order('solicitado_em', { ascending: false });
 
@@ -644,7 +650,9 @@ function AdminPage({ currentUserEmail, onRegistrarHistorico }) {
         acesso_controle_mensal_checklist: Boolean(item.acesso_controle_mensal_checklist),
         acesso_status_veiculos: Boolean(item.acesso_status_veiculos),
         acesso_mapa_avarias: Boolean(item.acesso_mapa_avarias),
+        pode_ver_status: Boolean(item.pode_ver_status),
         pode_editar_status: Boolean(item.pode_editar_status),
+        pode_resolver_status: Boolean(item.pode_resolver_status),
         pode_excluir_status: Boolean(item.pode_excluir_status)
       };
     });
@@ -821,7 +829,9 @@ function AdminPage({ currentUserEmail, onRegistrarHistorico }) {
           acesso_controle_mensal_checklist: false,
           acesso_status_veiculos: false,
           acesso_mapa_avarias: false,
+          pode_ver_status: false,
           pode_editar_status: false,
+          pode_resolver_status: false,
           pode_excluir_status: false
         }),
         [campo]: valor
@@ -881,7 +891,9 @@ function AdminPage({ currentUserEmail, onRegistrarHistorico }) {
         acesso_controle_mensal_checklist: draft.acesso_controle_mensal_checklist,
         acesso_status_veiculos: draft.acesso_status_veiculos,
         acesso_mapa_avarias: draft.acesso_mapa_avarias,
+        pode_ver_status: draft.pode_ver_status,
         pode_editar_status: draft.pode_editar_status,
+        pode_resolver_status: draft.pode_resolver_status,
         pode_excluir_status: draft.pode_excluir_status,
         liberado_por: normalizeEmail(currentUserEmail)
       })
@@ -1096,12 +1108,32 @@ function AdminPage({ currentUserEmail, onRegistrarHistorico }) {
                         <label>
                           <input
                             type="checkbox"
+                            checked={Boolean(permissoesDraft[item.id]?.pode_ver_status)}
+                            onChange={(event) =>
+                              onPermissaoChange(item.id, 'pode_ver_status', event.target.checked)
+                            }
+                          />
+                          Ver
+                        </label>
+                        <label>
+                          <input
+                            type="checkbox"
                             checked={Boolean(permissoesDraft[item.id]?.pode_editar_status)}
                             onChange={(event) =>
                               onPermissaoChange(item.id, 'pode_editar_status', event.target.checked)
                             }
                           />
                           Editar
+                        </label>
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={Boolean(permissoesDraft[item.id]?.pode_resolver_status)}
+                            onChange={(event) =>
+                              onPermissaoChange(item.id, 'pode_resolver_status', event.target.checked)
+                            }
+                          />
+                          Resolver
                         </label>
                         <label>
                           <input
@@ -3009,6 +3041,8 @@ function AppContent({ onLogout, isAdmin, currentUserEmail, pageAccess, statusAct
                 turmaOptions={turmaOptions}
                 formatDateOnly={formatDateOnly}
                 formatDateTime={formatDateTime}
+                isAdmin={isAdmin}
+                statusActions={statusActions}
               />
             ) : (
               <Navigate to={landingPath} replace />
@@ -3026,6 +3060,8 @@ function AppContent({ onLogout, isAdmin, currentUserEmail, pageAccess, statusAct
                 turmaOptions={turmaOptions}
                 formatDateOnly={formatDateOnly}
                 formatDateTime={formatDateTime}
+                isAdmin={isAdmin}
+                statusActions={statusActions}
               />
             ) : (
               <Navigate to={landingPath} replace />
@@ -3055,6 +3091,8 @@ function AppContent({ onLogout, isAdmin, currentUserEmail, pageAccess, statusAct
                 onRegistrarHistorico={onRegistrarHistorico}
                 formatDateOnly={formatDateOnly}
                 formatDateTime={formatDateTime}
+                isAdmin={isAdmin}
+                statusActions={statusActions}
               />
             ) : (
               <Navigate to={landingPath} replace />
@@ -3152,7 +3190,7 @@ export default function App() {
     const { data, error } = await supabase
       .from('acessos_sistema')
       .select(
-        'status, acesso_dashboard, acesso_registros, acesso_jps_cadastro, acesso_jps_status, acesso_jps_status_previsto, acesso_status, acesso_status_previsto, acesso_relatorios, acesso_checklist_veiculo, acesso_gestao_avarias, acesso_controle_mensal_checklist, acesso_status_veiculos, acesso_mapa_avarias, pode_editar_status, pode_excluir_status'
+        'status, acesso_dashboard, acesso_registros, acesso_jps_cadastro, acesso_jps_status, acesso_jps_status_previsto, acesso_status, acesso_status_previsto, acesso_relatorios, acesso_checklist_veiculo, acesso_gestao_avarias, acesso_controle_mensal_checklist, acesso_status_veiculos, acesso_mapa_avarias, pode_ver_status, pode_editar_status, pode_resolver_status, pode_excluir_status'
       )
       .eq('email', email)
       .maybeSingle();
@@ -3428,7 +3466,9 @@ export default function App() {
       acesso_controle_mensal_checklist: false,
       acesso_status_veiculos: false,
       acesso_mapa_avarias: false,
+      pode_ver_status: false,
       pode_editar_status: false,
+      pode_resolver_status: false,
       pode_excluir_status: false,
       liberado_em: isAdminEmail(email) ? new Date().toISOString() : null,
       liberado_por: isAdminEmail(email) ? email : null
