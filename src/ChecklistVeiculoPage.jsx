@@ -18,7 +18,7 @@ const CHECKLIST_ITENS_PADRAO = [
   { id: 'cinto_bancos', label: 'Cinto de Seguranca e Bancos' },
   { id: 'extintor_emergencia', label: 'Extintor de Incendio, Triangulo e Kit Emergencia' },
   { id: 'oleo_agua', label: 'Nivel de Oleo, Agua e Vazamentos' },
-  { id: 'giroflex_radio', label: 'Giroflex, Radio de Comunicacao e Bandeirola' },
+  { id: 'giroflex_radio', label: 'GiroLed, Pisca Alerta' },
   { id: 'lataria_estrutura', label: 'Lataria, Para-choques, Portas e Vidros (Avarias)' }
 ];
 
@@ -532,7 +532,7 @@ export default function ChecklistVeiculoPage({
                 id="checklistVeiculo"
                 name="veiculo"
                 type="text"
-                placeholder="Ex.: Hilux 04 / ABC-1234"
+                placeholder="Ex.: JP123"
                 value={formData.veiculo}
                 onChange={onInputChange}
               />
