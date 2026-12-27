@@ -380,7 +380,7 @@ export default function StatusVeiculosPage({
                 name="veiculo"
                 type="text"
                 required
-                placeholder="Ex.: Hilux 04 / ABC-1234"
+                placeholder="Ex.:JP123"
                 value={formData.veiculo}
                 onChange={onInputChange}
               />
