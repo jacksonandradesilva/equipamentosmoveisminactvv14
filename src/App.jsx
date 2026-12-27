@@ -270,16 +270,28 @@ function getLandingPath(pageAccess, statusActions, isAdmin) {
     return '/dashboard';
   }
 
-  if (pageAccess.registros) {
-    return '/';
-  }
-
-  if (statusActions?.editar || statusActions?.excluir) {
-    return '/';
-  }
-
   if (pageAccess.dashboard) {
     return '/dashboard';
+  }
+
+  if (pageAccess.checklistVeiculo) {
+    return '/checklist-veiculo';
+  }
+
+  if (pageAccess.gestaoAvarias) {
+    return '/gestao-avarias';
+  }
+
+  if (pageAccess.controleMensalChecklist) {
+    return '/controle-mensal-checklist';
+  }
+
+  if (pageAccess.statusVeiculos) {
+    return '/status-veiculos';
+  }
+
+  if (pageAccess.mapaAvarias) {
+    return '/mapa-avarias';
   }
 
   if (pageAccess.jpsCadastro) {
@@ -306,24 +318,8 @@ function getLandingPath(pageAccess, statusActions, isAdmin) {
     return '/relatorios';
   }
 
-  if (pageAccess.checklistVeiculo) {
-    return '/checklist-veiculo';
-  }
-
-  if (pageAccess.gestaoAvarias) {
-    return '/gestao-avarias';
-  }
-
-  if (pageAccess.controleMensalChecklist) {
-    return '/controle-mensal-checklist';
-  }
-
-  if (pageAccess.statusVeiculos) {
-    return '/status-veiculos';
-  }
-
-  if (pageAccess.mapaAvarias) {
-    return '/mapa-avarias';
+  if (pageAccess.registros) {
+    return '/';
   }
 
   return '/sem-acesso';
@@ -2239,7 +2235,7 @@ function AppContent({ onLogout, isAdmin, currentUserEmail, pageAccess, statusAct
         <Route
           path="/"
           element={
-            isAdmin || pageAccess.registros || statusActions.editar || statusActions.excluir ? (
+            isAdmin || pageAccess.registros ? (
               <section className="panel">
                 <h2>Painel de Registros</h2>
 
