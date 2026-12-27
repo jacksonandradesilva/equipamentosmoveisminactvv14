@@ -149,8 +149,12 @@ export default function ChecklistVeiculoPage({
   turnoOptions,
   turmaOptions,
   formatDateOnly,
-  formatDateTime
+  formatDateTime,
+  isAdmin = false,
+  statusActions = {}
 }) {
+  const canVer = Boolean(isAdmin || statusActions?.ver);
+  const canExcluir = Boolean(isAdmin || statusActions?.excluir);
   const [checklists, setChecklists] = useState([]);
   const [formData, setFormData] = useState(createEmptyChecklistForm);
   const [itens, setItens] = useState(createInitialItens);
@@ -819,20 +823,25 @@ export default function ChecklistVeiculoPage({
                   <td>{item.fotosAvaria?.length || 0}</td>
                   <td>
                     <div className="table-actions">
-                      <button
-                        type="button"
-                        className="btn-secondary btn-small"
-                        onClick={() => setSelecionadoId(item.id)}
-                      >
-                        Ver
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-danger btn-small"
-                        onClick={() => excluirChecklist(item)}
-                      >
-                        Excluir
-                      </button>
+                      {canVer && (
+                        <button
+                          type="button"
+                          className="btn-secondary btn-small"
+                          onClick={() => setSelecionadoId(item.id)}
+                        >
+                          Ver
+                        </button>
+                      )}
+                      {canExcluir && (
+                        <button
+                          type="button"
+                          className="btn-danger btn-small"
+                          onClick={() => excluirChecklist(item)}
+                        >
+                          Excluir
+                        </button>
+                      )}
+                      {!canVer && !canExcluir && <span>-</span>}
                     </div>
                   </td>
                 </tr>
@@ -842,7 +851,7 @@ export default function ChecklistVeiculoPage({
         </div>
       )}
 
-      {checklistSelecionado && (
+      {canVer && checklistSelecionado && (
         <div className="relatorio-detalhe-card">
           <div className="avarias-title-row">
             <h3>
@@ -955,4 +964,3 @@ export default function ChecklistVeiculoPage({
     </section>
   );
 }
-
