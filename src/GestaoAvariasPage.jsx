@@ -208,8 +208,14 @@ export default function GestaoAvariasPage({
   turnoOptions,
   turmaOptions,
   formatDateOnly,
-  formatDateTime
+  formatDateTime,
+  isAdmin = false,
+  statusActions = {}
 }) {
+  const canVer = Boolean(isAdmin || statusActions?.ver);
+  const canEditar = Boolean(isAdmin || statusActions?.editar);
+  const canResolver = Boolean(isAdmin || statusActions?.resolver);
+  const canExcluir = Boolean(isAdmin || statusActions?.excluir);
   const [avarias, setAvarias] = useState([]);
   const [statusVeiculos, setStatusVeiculos] = useState([]);
   const [filtroVeiculoStatus, setFiltroVeiculoStatus] = useState('');
@@ -1178,21 +1184,25 @@ export default function GestaoAvariasPage({
                   <td>{item.fotos?.length || 0}</td>
                   <td>
                     <div className="table-actions">
-                      <button
-                        type="button"
-                        className="btn-secondary btn-small"
-                        onClick={() => setSelecionadaId(item.id)}
-                      >
-                        Ver
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-secondary btn-small"
-                        onClick={() => editarAvaria(item)}
-                      >
-                        Tratar
-                      </button>
-                      {item.status !== 'resolvida' && (
+                      {canVer && (
+                        <button
+                          type="button"
+                          className="btn-secondary btn-small"
+                          onClick={() => setSelecionadaId(item.id)}
+                        >
+                          Ver
+                        </button>
+                      )}
+                      {canEditar && (
+                        <button
+                          type="button"
+                          className="btn-secondary btn-small"
+                          onClick={() => editarAvaria(item)}
+                        >
+                          Tratar
+                        </button>
+                      )}
+                      {canResolver && item.status !== 'resolvida' && (
                         <button
                           type="button"
                           className="btn-primary btn-small"
@@ -1201,9 +1211,12 @@ export default function GestaoAvariasPage({
                           Resolver
                         </button>
                       )}
-                      <button type="button" className="btn-danger btn-small" onClick={() => excluirAvaria(item)}>
-                        Excluir
-                      </button>
+                      {canExcluir && (
+                        <button type="button" className="btn-danger btn-small" onClick={() => excluirAvaria(item)}>
+                          Excluir
+                        </button>
+                      )}
+                      {!canVer && !canEditar && !canResolver && !canExcluir && <span>-</span>}
                     </div>
                   </td>
                 </tr>
@@ -1214,15 +1227,17 @@ export default function GestaoAvariasPage({
         </div>
       )}
 
-      {avariaSelecionada && (
+      {canVer && avariaSelecionada && (
         <div className="relatorio-detalhe-card">
           <div className="avarias-title-row">
             <h3>
               Avaria #{avariaSelecionada.id} - {avariaSelecionada.veiculo}
             </h3>
-            <button type="button" className="btn-secondary btn-small" onClick={() => editarAvaria(avariaSelecionada)}>
-              Editar / Registrar Tratativa
-            </button>
+            {canEditar && (
+              <button type="button" className="btn-secondary btn-small" onClick={() => editarAvaria(avariaSelecionada)}>
+                Editar / Registrar Tratativa
+              </button>
+            )}
           </div>
           <div className="checklist-detalhe-meta">
             <span>
