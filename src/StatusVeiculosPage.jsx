@@ -62,8 +62,12 @@ export default function StatusVeiculosPage({
   currentUserEmail,
   onRegistrarHistorico,
   formatDateOnly,
-  formatDateTime
+  formatDateTime,
+  isAdmin = false,
+  statusActions = {}
 }) {
+  const canEditar = Boolean(isAdmin || statusActions?.editar);
+  const canExcluir = Boolean(isAdmin || statusActions?.excluir);
   const [registros, setRegistros] = useState([]);
   const [formData, setFormData] = useState(createEmptyForm);
   const [editandoId, setEditandoId] = useState(null);
@@ -536,12 +540,17 @@ export default function StatusVeiculosPage({
                   <td>{item.atualizadoEm ? formatDateTime(new Date(item.atualizadoEm)) : item.criadoEm ? formatDateTime(new Date(item.criadoEm)) : '-'}</td>
                   <td>
                     <div className="table-actions">
-                      <button type="button" className="btn-secondary btn-small" onClick={() => editarRegistro(item)}>
-                        Editar
-                      </button>
-                      <button type="button" className="btn-danger btn-small" onClick={() => excluirRegistro(item)}>
-                        Excluir
-                      </button>
+                      {canEditar && (
+                        <button type="button" className="btn-secondary btn-small" onClick={() => editarRegistro(item)}>
+                          Editar
+                        </button>
+                      )}
+                      {canExcluir && (
+                        <button type="button" className="btn-danger btn-small" onClick={() => excluirRegistro(item)}>
+                          Excluir
+                        </button>
+                      )}
+                      {!canEditar && !canExcluir && <span>-</span>}
                     </div>
                   </td>
                 </tr>
@@ -553,4 +562,3 @@ export default function StatusVeiculosPage({
     </section>
   );
 }
-
