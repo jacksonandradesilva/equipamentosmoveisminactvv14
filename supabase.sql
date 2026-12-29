@@ -123,6 +123,7 @@ alter table public.acessos_sistema add column if not exists pode_editar_status b
 alter table public.acessos_sistema add column if not exists pode_resolver_status boolean not null default false;
 alter table public.acessos_sistema add column if not exists pode_excluir_status boolean not null default false;
 alter table public.acessos_sistema add column if not exists pode_excluir_status boolean not null default false;
+alter table public.acessos_sistema add column if not exists pode_editar_checklist boolean not null default false;
 
 alter table public.acessos_sistema enable row level security;
 
@@ -282,8 +283,26 @@ create policy "update checklists veiculo"
 on public.checklists_veiculo
 for update
 to authenticated
-using (true)
-with check (true);
+using (
+  lower(coalesce(auth.jwt() ->> 'email', '')) in ('jacksonandradesilva33@gmail.com', 'jacksonandradesilva33@gmail')
+  or exists (
+    select 1
+    from public.acessos_sistema acesso
+    where lower(acesso.email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+      and acesso.status = 'aprovado'
+      and acesso.pode_editar_checklist
+  )
+)
+with check (
+  lower(coalesce(auth.jwt() ->> 'email', '')) in ('jacksonandradesilva33@gmail.com', 'jacksonandradesilva33@gmail')
+  or exists (
+    select 1
+    from public.acessos_sistema acesso
+    where lower(acesso.email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+      and acesso.status = 'aprovado'
+      and acesso.pode_editar_checklist
+  )
+);
 
 drop policy if exists "delete checklists veiculo" on public.checklists_veiculo;
 create policy "delete checklists veiculo"
