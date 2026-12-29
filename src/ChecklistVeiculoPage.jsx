@@ -18,7 +18,7 @@ const CHECKLIST_ITENS_PADRAO = [
   { id: 'cinto_bancos', label: 'Cinto de Seguranca e Bancos' },
   { id: 'extintor_emergencia', label: 'Extintor de Incendio, Triangulo e Kit Emergencia' },
   { id: 'oleo_agua', label: 'Nivel de Oleo, Agua e Vazamentos' },
-  { id: 'giroflex_radio', label: 'GiroLed, Pisca Alerta' },
+  { id: 'giroflex_radio', label: 'GiroLed, Pisca Alerta e Calço para Estacionamento do Veículo' },
   { id: 'lataria_estrutura', label: 'Lataria, Para-choques, Portas e Vidros (Avarias)' }
 ];
 
@@ -154,6 +154,7 @@ export default function ChecklistVeiculoPage({
   statusActions = {}
 }) {
   const canVer = Boolean(isAdmin || statusActions?.ver);
+  const canEditar = Boolean(isAdmin || statusActions?.editarChecklist);
   const canExcluir = Boolean(isAdmin || statusActions?.excluir);
   const [checklists, setChecklists] = useState([]);
   const [formData, setFormData] = useState(createEmptyChecklistForm);
@@ -168,6 +169,7 @@ export default function ChecklistVeiculoPage({
   const [filtroTurma, setFiltroTurma] = useState('TODAS');
   const [filtroSituacao, setFiltroSituacao] = useState('TODOS');
   const [selecionadoId, setSelecionadoId] = useState(null);
+  const [editingChecklistId, setEditingChecklistId] = useState(null);
   const [fotoAmpliada, setFotoAmpliada] = useState(null);
 
   useEffect(() => {
@@ -295,12 +297,47 @@ export default function ChecklistVeiculoPage({
     setFormData(createEmptyChecklistForm());
     setItens(createInitialItens());
     setFotosAvaria([]);
+    setEditingChecklistId(null);
+  }
+
+  function iniciarEdicaoChecklist(item) {
+    if (!canEditar) {
+      setErro('Seu usuario nao possui permissao para editar checklists.');
+      return;
+    }
+
+    setEditingChecklistId(item.id);
+    setSelecionadoId(item.id);
+    setFormData({
+      nome: item.nome ?? '',
+      veiculo: item.veiculo ?? '',
+      dataReferencia: item.dataReferencia ?? '',
+      horario: item.horario ?? '',
+      turno: item.turno ?? 'A',
+      turma: item.turma ?? 'A',
+      kmInicio: item.kmInicio ?? '',
+      kmFim: item.kmFim ?? '',
+      observacoes: item.observacoes ?? ''
+    });
+    setItens(
+      Array.isArray(item.itens) && item.itens.length > 0
+        ? item.itens.map((checklistItem) => ({ ...checklistItem }))
+        : createInitialItens()
+    );
+    setFotosAvaria(Array.isArray(item.fotosAvaria) ? item.fotosAvaria.map((foto) => ({ ...foto })) : []);
+    setErro('');
+    setMensagem('');
   }
 
   async function onSubmitChecklist(event) {
     event.preventDefault();
     setMensagem('');
     setErro('');
+
+    if (editingChecklistId != null && !canEditar) {
+      setErro('Seu usuario nao possui permissao para editar checklists.');
+      return;
+    }
 
     if (
       !formData.nome.trim() ||
@@ -341,6 +378,51 @@ export default function ChecklistVeiculoPage({
     };
 
     setSalvando(true);
+
+    if (editingChecklistId != null) {
+      if (hasSupabaseEnv && supabase) {
+        const { data, error } = await supabase
+          .from('checklists_veiculo')
+          .update(toSupabaseChecklistPayload(payload))
+          .eq('id', editingChecklistId)
+          .select('id')
+          .maybeSingle();
+
+        if (error || !data) {
+          setErro(
+            error
+              ? `Falha ao editar checklist no Supabase: ${error.message}`
+              : 'Checklist nao encontrado ou sem permissao para edicao.'
+          );
+          setSalvando(false);
+          return;
+        }
+      } else {
+        const checklistExiste = checklists.some((item) => item.id === editingChecklistId);
+        if (!checklistExiste) {
+          setErro('Checklist nao encontrado para edicao.');
+          setSalvando(false);
+          return;
+        }
+
+        const listaAtualizada = checklists.map((item) =>
+          item.id === editingChecklistId ? { ...item, ...payload } : item
+        );
+        setChecklists(listaAtualizada);
+        salvarLocal(listaAtualizada);
+      }
+
+      setMensagem('Checklist atualizado com sucesso.');
+      await onRegistrarHistorico({
+        email: currentUserEmail,
+        acao: 'edicao_checklist_veiculo',
+        detalhes: `Checklist ID ${editingChecklistId} atualizado (${payload.nome}, ${payload.dataReferencia})`
+      });
+      limparFormulario();
+      await carregarChecklists();
+      setSalvando(false);
+      return;
+    }
 
     if (hasSupabaseEnv && supabase) {
       const { data: insertedRow, error } = await supabase
@@ -510,7 +592,7 @@ export default function ChecklistVeiculoPage({
       </div>
 
       <div className="relatorio-form-card">
-        <h3>Novo Checklist de Veiculo</h3>
+        <h3>{editingChecklistId != null ? 'Editar Checklist de Veiculo' : 'Novo Checklist de Veiculo'}</h3>
         <form className="form-grid relatorio-form" onSubmit={onSubmitChecklist}>
           <div className="checklist-ident-grid">
             <div>
@@ -720,10 +802,16 @@ export default function ChecklistVeiculoPage({
 
           <div className="form-actions">
             <button type="submit" className="btn-primary" disabled={salvando || processandoFotos}>
-              {salvando ? 'Salvando...' : 'Salvar Checklist'}
+              {salvando
+                ? editingChecklistId != null
+                  ? 'Salvando alteracoes...'
+                  : 'Salvando...'
+                : editingChecklistId != null
+                  ? 'Salvar alteracoes'
+                  : 'Salvar Checklist'}
             </button>
-            <button type="button" className="btn-secondary" onClick={limparFormulario}>
-              Limpar
+            <button type="button" className="btn-secondary" onClick={limparFormulario} disabled={salvando}>
+              {editingChecklistId != null ? 'Cancelar edicao' : 'Limpar'}
             </button>
           </div>
         </form>
@@ -832,6 +920,15 @@ export default function ChecklistVeiculoPage({
                           Ver
                         </button>
                       )}
+                      {canEditar && (
+                        <button
+                          type="button"
+                          className="btn-secondary btn-small"
+                          onClick={() => iniciarEdicaoChecklist(item)}
+                        >
+                          Editar
+                        </button>
+                      )}
                       {canExcluir && (
                         <button
                           type="button"
@@ -841,7 +938,7 @@ export default function ChecklistVeiculoPage({
                           Excluir
                         </button>
                       )}
-                      {!canVer && !canExcluir && <span>-</span>}
+                      {!canVer && !canEditar && !canExcluir && <span>-</span>}
                     </div>
                   </td>
                 </tr>
