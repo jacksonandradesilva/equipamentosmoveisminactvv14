@@ -31,7 +31,8 @@ const DEFAULT_STATUS_ACTIONS = {
   ver: false,
   editar: false,
   resolver: false,
-  excluir: false
+  excluir: false,
+  editarChecklist: false
 };
 
 const statusOptions = [
@@ -234,7 +235,8 @@ function getAdminStatusActions() {
     ver: true,
     editar: true,
     resolver: true,
-    excluir: true
+    excluir: true,
+    editarChecklist: true
   };
 }
 
@@ -261,7 +263,8 @@ function fromAcessoRowToStatusActions(row) {
     ver: Boolean(row?.pode_ver_status),
     editar: Boolean(row?.pode_editar_status),
     resolver: Boolean(row?.pode_resolver_status),
-    excluir: Boolean(row?.pode_excluir_status)
+    excluir: Boolean(row?.pode_excluir_status),
+    editarChecklist: Boolean(row?.pode_editar_checklist)
   };
 }
 
@@ -615,7 +618,7 @@ function AdminPage({ currentUserEmail, onRegistrarHistorico }) {
     const { data, error } = await supabase
       .from('acessos_sistema')
       .select(
-        'id, email, status, solicitado_em, liberado_em, liberado_por, acesso_dashboard, acesso_registros, acesso_jps_cadastro, acesso_jps_status, acesso_jps_status_previsto, acesso_status, acesso_status_previsto, acesso_relatorios, acesso_checklist_veiculo, acesso_gestao_avarias, acesso_controle_mensal_checklist, acesso_status_veiculos, acesso_mapa_avarias, pode_ver_status, pode_editar_status, pode_resolver_status, pode_excluir_status'
+        'id, email, status, solicitado_em, liberado_em, liberado_por, acesso_dashboard, acesso_registros, acesso_jps_cadastro, acesso_jps_status, acesso_jps_status_previsto, acesso_status, acesso_status_previsto, acesso_relatorios, acesso_checklist_veiculo, acesso_gestao_avarias, acesso_controle_mensal_checklist, acesso_status_veiculos, acesso_mapa_avarias, pode_ver_status, pode_editar_status, pode_resolver_status, pode_excluir_status, pode_editar_checklist'
       )
       .order('solicitado_em', { ascending: false });
 
@@ -649,7 +652,8 @@ function AdminPage({ currentUserEmail, onRegistrarHistorico }) {
         pode_ver_status: Boolean(item.pode_ver_status),
         pode_editar_status: Boolean(item.pode_editar_status),
         pode_resolver_status: Boolean(item.pode_resolver_status),
-        pode_excluir_status: Boolean(item.pode_excluir_status)
+        pode_excluir_status: Boolean(item.pode_excluir_status),
+        pode_editar_checklist: Boolean(item.pode_editar_checklist)
       };
     });
     setPermissoesDraft(nextDraft);
@@ -828,7 +832,8 @@ function AdminPage({ currentUserEmail, onRegistrarHistorico }) {
           pode_ver_status: false,
           pode_editar_status: false,
           pode_resolver_status: false,
-          pode_excluir_status: false
+          pode_excluir_status: false,
+          pode_editar_checklist: false
         }),
         [campo]: valor
       }
@@ -891,6 +896,7 @@ function AdminPage({ currentUserEmail, onRegistrarHistorico }) {
         pode_editar_status: draft.pode_editar_status,
         pode_resolver_status: draft.pode_resolver_status,
         pode_excluir_status: draft.pode_excluir_status,
+        pode_editar_checklist: draft.pode_editar_checklist,
         liberado_por: normalizeEmail(currentUserEmail)
       })
       .eq('id', item.id);
@@ -1140,6 +1146,16 @@ function AdminPage({ currentUserEmail, onRegistrarHistorico }) {
                             }
                           />
                           Excluir
+                        </label>
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={Boolean(permissoesDraft[item.id]?.pode_editar_checklist)}
+                            onChange={(event) =>
+                              onPermissaoChange(item.id, 'pode_editar_checklist', event.target.checked)
+                            }
+                          />
+                          Editar checklist
                         </label>
                       </div>
                     </td>
@@ -3186,7 +3202,7 @@ export default function App() {
     const { data, error } = await supabase
       .from('acessos_sistema')
       .select(
-        'status, acesso_dashboard, acesso_registros, acesso_jps_cadastro, acesso_jps_status, acesso_jps_status_previsto, acesso_status, acesso_status_previsto, acesso_relatorios, acesso_checklist_veiculo, acesso_gestao_avarias, acesso_controle_mensal_checklist, acesso_status_veiculos, acesso_mapa_avarias, pode_ver_status, pode_editar_status, pode_resolver_status, pode_excluir_status'
+        'status, acesso_dashboard, acesso_registros, acesso_jps_cadastro, acesso_jps_status, acesso_jps_status_previsto, acesso_status, acesso_status_previsto, acesso_relatorios, acesso_checklist_veiculo, acesso_gestao_avarias, acesso_controle_mensal_checklist, acesso_status_veiculos, acesso_mapa_avarias, pode_ver_status, pode_editar_status, pode_resolver_status, pode_excluir_status, pode_editar_checklist'
       )
       .eq('email', email)
       .maybeSingle();
