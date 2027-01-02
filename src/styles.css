@@ -1463,6 +1463,24 @@ tbody tr:hover {
   gap: 1rem;
 }
 
+.mapa-avarias-panel button.mapa-editar-btn {
+  background: var(--status-restriction);
+  color: var(--text);
+}
+
+.mapa-avarias-panel button.mapa-editar-btn:hover {
+  background: #e6bd00;
+}
+
+.mapa-avarias-panel button.mapa-excluir-btn {
+  background: var(--danger);
+  color: var(--white);
+}
+
+.mapa-avarias-panel button.mapa-excluir-btn:hover {
+  background: #852222;
+}
+
 .mapa-avarias-layout {
   display: grid;
   grid-template-columns: 1.15fr 1fr;
