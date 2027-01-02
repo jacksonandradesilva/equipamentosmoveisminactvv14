@@ -32,7 +32,9 @@ const DEFAULT_STATUS_ACTIONS = {
   editar: false,
   resolver: false,
   excluir: false,
-  editarChecklist: false
+  editarChecklist: false,
+  editarMapaAvarias: false,
+  excluirMapaAvarias: false
 };
 
 const statusOptions = [
@@ -236,7 +238,9 @@ function getAdminStatusActions() {
     editar: true,
     resolver: true,
     excluir: true,
-    editarChecklist: true
+    editarChecklist: true,
+    editarMapaAvarias: true,
+    excluirMapaAvarias: true
   };
 }
 
@@ -264,7 +268,9 @@ function fromAcessoRowToStatusActions(row) {
     editar: Boolean(row?.pode_editar_status),
     resolver: Boolean(row?.pode_resolver_status),
     excluir: Boolean(row?.pode_excluir_status),
-    editarChecklist: Boolean(row?.pode_editar_checklist)
+    editarChecklist: Boolean(row?.pode_editar_checklist),
+    editarMapaAvarias: Boolean(row?.pode_editar_mapa_avarias),
+    excluirMapaAvarias: Boolean(row?.pode_excluir_mapa_avarias)
   };
 }
 
@@ -618,7 +624,7 @@ function AdminPage({ currentUserEmail, onRegistrarHistorico }) {
     const { data, error } = await supabase
       .from('acessos_sistema')
       .select(
-        'id, email, status, solicitado_em, liberado_em, liberado_por, acesso_dashboard, acesso_registros, acesso_jps_cadastro, acesso_jps_status, acesso_jps_status_previsto, acesso_status, acesso_status_previsto, acesso_relatorios, acesso_checklist_veiculo, acesso_gestao_avarias, acesso_controle_mensal_checklist, acesso_status_veiculos, acesso_mapa_avarias, pode_ver_status, pode_editar_status, pode_resolver_status, pode_excluir_status, pode_editar_checklist'
+        'id, email, status, solicitado_em, liberado_em, liberado_por, acesso_dashboard, acesso_registros, acesso_jps_cadastro, acesso_jps_status, acesso_jps_status_previsto, acesso_status, acesso_status_previsto, acesso_relatorios, acesso_checklist_veiculo, acesso_gestao_avarias, acesso_controle_mensal_checklist, acesso_status_veiculos, acesso_mapa_avarias, pode_ver_status, pode_editar_status, pode_resolver_status, pode_excluir_status, pode_editar_checklist, pode_editar_mapa_avarias, pode_excluir_mapa_avarias'
       )
       .order('solicitado_em', { ascending: false });
 
@@ -653,7 +659,9 @@ function AdminPage({ currentUserEmail, onRegistrarHistorico }) {
         pode_editar_status: Boolean(item.pode_editar_status),
         pode_resolver_status: Boolean(item.pode_resolver_status),
         pode_excluir_status: Boolean(item.pode_excluir_status),
-        pode_editar_checklist: Boolean(item.pode_editar_checklist)
+        pode_editar_checklist: Boolean(item.pode_editar_checklist),
+        pode_editar_mapa_avarias: Boolean(item.pode_editar_mapa_avarias),
+        pode_excluir_mapa_avarias: Boolean(item.pode_excluir_mapa_avarias)
       };
     });
     setPermissoesDraft(nextDraft);
@@ -775,6 +783,11 @@ function AdminPage({ currentUserEmail, onRegistrarHistorico }) {
         errosSupabase.push(`avarias_veiculos: ${errAvarias.message}`);
       }
 
+      const { error: errMapaAvarias } = await supabase.from('historico_avarias_mapa').delete().not('id', 'is', null);
+      if (errMapaAvarias) {
+        errosSupabase.push(`historico_avarias_mapa: ${errMapaAvarias.message}`);
+      }
+
       const { error: errChecklists } = await supabase.from('checklists_veiculo').delete().not('id', 'is', null);
       if (errChecklists) {
         errosSupabase.push(`checklists_veiculo: ${errChecklists.message}`);
@@ -788,6 +801,7 @@ function AdminPage({ currentUserEmail, onRegistrarHistorico }) {
 
     localStorage.removeItem('Checklist_Veiculo_Data');
     localStorage.removeItem('Gestao_Avarias_Veiculo_Data');
+    localStorage.removeItem('Mapa_Avarias_Historico_Veiculos');
     localStorage.removeItem('Status_Veiculos_Data');
 
     if (errosSupabase.length > 0) {
@@ -833,7 +847,9 @@ function AdminPage({ currentUserEmail, onRegistrarHistorico }) {
           pode_editar_status: false,
           pode_resolver_status: false,
           pode_excluir_status: false,
-          pode_editar_checklist: false
+          pode_editar_checklist: false,
+          pode_editar_mapa_avarias: false,
+          pode_excluir_mapa_avarias: false
         }),
         [campo]: valor
       }
@@ -897,6 +913,8 @@ function AdminPage({ currentUserEmail, onRegistrarHistorico }) {
         pode_resolver_status: draft.pode_resolver_status,
         pode_excluir_status: draft.pode_excluir_status,
         pode_editar_checklist: draft.pode_editar_checklist,
+        pode_editar_mapa_avarias: draft.pode_editar_mapa_avarias,
+        pode_excluir_mapa_avarias: draft.pode_excluir_mapa_avarias,
         liberado_por: normalizeEmail(currentUserEmail)
       })
       .eq('id', item.id);
@@ -1156,6 +1174,26 @@ function AdminPage({ currentUserEmail, onRegistrarHistorico }) {
                             }
                           />
                           Editar checklist
+                        </label>
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={Boolean(permissoesDraft[item.id]?.pode_editar_mapa_avarias)}
+                            onChange={(event) =>
+                              onPermissaoChange(item.id, 'pode_editar_mapa_avarias', event.target.checked)
+                            }
+                          />
+                          Editar mapa de avarias
+                        </label>
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={Boolean(permissoesDraft[item.id]?.pode_excluir_mapa_avarias)}
+                            onChange={(event) =>
+                              onPermissaoChange(item.id, 'pode_excluir_mapa_avarias', event.target.checked)
+                            }
+                          />
+                          Excluir mapa de avarias
                         </label>
                       </div>
                     </td>
@@ -3119,6 +3157,8 @@ function AppContent({ onLogout, isAdmin, currentUserEmail, pageAccess, statusAct
                 currentUserEmail={currentUserEmail}
                 onRegistrarHistorico={onRegistrarHistorico}
                 formatDateOnly={formatDateOnly}
+                isAdmin={isAdmin}
+                statusActions={statusActions}
               />
             ) : (
               <Navigate to={landingPath} replace />
@@ -3202,7 +3242,7 @@ export default function App() {
     const { data, error } = await supabase
       .from('acessos_sistema')
       .select(
-        'status, acesso_dashboard, acesso_registros, acesso_jps_cadastro, acesso_jps_status, acesso_jps_status_previsto, acesso_status, acesso_status_previsto, acesso_relatorios, acesso_checklist_veiculo, acesso_gestao_avarias, acesso_controle_mensal_checklist, acesso_status_veiculos, acesso_mapa_avarias, pode_ver_status, pode_editar_status, pode_resolver_status, pode_excluir_status, pode_editar_checklist'
+        'status, acesso_dashboard, acesso_registros, acesso_jps_cadastro, acesso_jps_status, acesso_jps_status_previsto, acesso_status, acesso_status_previsto, acesso_relatorios, acesso_checklist_veiculo, acesso_gestao_avarias, acesso_controle_mensal_checklist, acesso_status_veiculos, acesso_mapa_avarias, pode_ver_status, pode_editar_status, pode_resolver_status, pode_excluir_status, pode_editar_checklist, pode_editar_mapa_avarias, pode_excluir_mapa_avarias'
       )
       .eq('email', email)
       .maybeSingle();
@@ -3482,6 +3522,8 @@ export default function App() {
       pode_editar_status: false,
       pode_resolver_status: false,
       pode_excluir_status: false,
+      pode_editar_mapa_avarias: false,
+      pode_excluir_mapa_avarias: false,
       liberado_em: isAdminEmail(email) ? new Date().toISOString() : null,
       liberado_por: isAdminEmail(email) ? email : null
     });
