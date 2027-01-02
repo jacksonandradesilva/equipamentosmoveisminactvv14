@@ -1,13 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { hasSupabaseEnv, supabase } from './lib/supabaseClient';
-import {
-  AVARIAS_STORAGE_KEY,
-  fromSupabaseAvariaRow,
-  toSupabaseAvariaPayload
-} from './GestaoAvariasPage';
 
 const STATUS_VEICULOS_STORAGE_KEY = 'Status_Veiculos_Data';
+const CHECKLIST_STORAGE_KEY = 'Checklist_Veiculo_Data';
+export const MAPA_AVARIAS_STORAGE_KEY = 'Mapa_Avarias_Historico_Veiculos';
 
 const ZONAS_VEICULO = [
   { id: 'lateral_esquerda', label: 'Lateral Esquerda', x: 18, y: 18, w: 360, h: 120 },
@@ -32,6 +28,40 @@ function getTodayIsoDate() {
   const month = String(now.getMonth() + 1).padStart(2, '0');
   const day = String(now.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
+}
+
+function fromSupabaseMapaAvariaRow(row) {
+  return {
+    id: row.id,
+    veiculo: row.veiculo ?? '',
+    zona: row.zona ?? '',
+    titulo: row.titulo ?? '',
+    descricao: row.descricao ?? '',
+    prioridade: row.prioridade ?? 'media',
+    responsavelRegistro: row.responsavel_registro ?? '',
+    fotos: Array.isArray(row.fotos) ? row.fotos : [],
+    dataOcorrencia: row.data_ocorrencia ?? '',
+    criadoEm: row.criado_em ?? '',
+    atualizadoEm: row.atualizado_em ?? ''
+  };
+}
+
+function toSupabaseMapaAvariaPayload(item) {
+  return {
+    veiculo: item.veiculo,
+    zona: item.zona,
+    titulo: item.titulo,
+    descricao: item.descricao || null,
+    prioridade: item.prioridade || 'media',
+    responsavel_registro: item.responsavelRegistro || null,
+    fotos: Array.isArray(item.fotos) ? item.fotos : [],
+    data_ocorrencia: item.dataOcorrencia || null
+  };
+}
+
+function chaveFotoChecklist(checklist, foto, indice) {
+  const identificador = foto.id != null ? `id:${foto.id}` : `indice:${indice}`;
+  return `${checklist.origem}:${checklist.id}:${identificador}`;
 }
 
 function comprimirImagemArquivo(file) {
@@ -77,10 +107,20 @@ function comprimirImagemArquivo(file) {
 export default function MapaAvariasPage({
   currentUserEmail,
   onRegistrarHistorico,
-  formatDateOnly
+  formatDateOnly,
+  isAdmin = false,
+  statusActions = {}
 }) {
+  const canEditar = Boolean(isAdmin || statusActions?.editarMapaAvarias);
+  const canExcluir = Boolean(isAdmin || statusActions?.excluirMapaAvarias);
   const [avarias, setAvarias] = useState([]);
+  const [editandoId, setEditandoId] = useState(null);
+  const [carregandoHistorico, setCarregandoHistorico] = useState(true);
+  const [erroHistorico, setErroHistorico] = useState('');
   const [veiculosCadastrados, setVeiculosCadastrados] = useState([]);
+  const [checklists, setChecklists] = useState([]);
+  const [carregandoChecklists, setCarregandoChecklists] = useState(true);
+  const [erroChecklists, setErroChecklists] = useState('');
   const [veiculoSelecionado, setVeiculoSelecionado] = useState('');
   const [zonaSelecionada, setZonaSelecionada] = useState(ZONAS_VEICULO[0]);
   const [descricao, setDescricao] = useState('');
@@ -96,35 +136,101 @@ export default function MapaAvariasPage({
   useEffect(() => {
     void carregarAvarias();
     void carregarVeiculos();
+    void carregarChecklists();
   }, []);
 
-  function carregarAvariasLocais() {
-    const raw = localStorage.getItem(AVARIAS_STORAGE_KEY);
-    if (!raw) {
-      setAvarias([]);
-      return;
-    }
+  async function carregarChecklists() {
+    setCarregandoChecklists(true);
+    setErroChecklists('');
+    let locais = [];
     try {
-      const parsed = JSON.parse(raw);
-      setAvarias(Array.isArray(parsed) ? parsed : []);
-    } catch {
-      setAvarias([]);
+      const raw = localStorage.getItem(CHECKLIST_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) {
+          throw new Error('Formato invalido dos checklists locais.');
+        }
+        locais = parsed.map((item) => ({
+          id: item.id,
+          origem: 'local',
+          veiculo: item.veiculo || '',
+          dataReferencia: item.dataReferencia || '',
+          fotos: Array.isArray(item.fotosAvaria) ? item.fotosAvaria : []
+        }));
+      }
+    } catch (error) {
+      setErroChecklists(`Nao foi possivel carregar os checklists locais: ${error.message}`);
     }
+
+    if (hasSupabaseEnv && supabase) {
+      try {
+        const remotos = [];
+        const tamanhoPagina = 100;
+        let pagina;
+        do {
+          const { data, error } = await supabase
+            .from('checklists_veiculo')
+            .select('id, veiculo, data_referencia, fotos_avaria')
+            .order('id', { ascending: false })
+            .range(remotos.length, remotos.length + tamanhoPagina - 1);
+          if (error) throw error;
+          pagina = data ?? [];
+          remotos.push(...pagina);
+        } while (pagina.length === tamanhoPagina);
+        setChecklists([
+          ...remotos.map((item) => ({
+            id: item.id,
+            origem: 'supabase',
+            veiculo: item.veiculo || '',
+            dataReferencia: item.data_referencia || '',
+            fotos: Array.isArray(item.fotos_avaria) ? item.fotos_avaria : []
+          })),
+          ...locais
+        ]);
+      } catch (error) {
+        setChecklists(locais);
+        setErroChecklists((anterior) =>
+          [anterior, `Nao foi possivel carregar as fotos dos checklists no Supabase: ${error.message}`]
+            .filter(Boolean)
+            .join(' ')
+        );
+      }
+    } else {
+      setChecklists(locais);
+    }
+    setCarregandoChecklists(false);
   }
 
   async function carregarAvarias() {
-    if (hasSupabaseEnv && supabase) {
-      const { data, error } = await supabase
-        .from('avarias_veiculos')
-        .select('*')
-        .order('id', { ascending: false });
-
-      if (!error && Array.isArray(data)) {
-        setAvarias(data.map(fromSupabaseAvariaRow));
-        return;
+    setCarregandoHistorico(true);
+    setErroHistorico('');
+    try {
+      if (hasSupabaseEnv && supabase) {
+        const registros = [];
+        const tamanhoPagina = 100;
+        let pagina;
+        do {
+          const { data, error } = await supabase
+            .from('historico_avarias_mapa')
+            .select('*')
+            .order('id', { ascending: false })
+            .range(registros.length, registros.length + tamanhoPagina - 1);
+          if (error) throw error;
+          pagina = data ?? [];
+          registros.push(...pagina);
+        } while (pagina.length === tamanhoPagina);
+        setAvarias(registros.map(fromSupabaseMapaAvariaRow));
+      } else {
+        const raw = localStorage.getItem(MAPA_AVARIAS_STORAGE_KEY);
+        const registros = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(registros)) throw new Error('Formato invalido do historico local.');
+        setAvarias(registros);
       }
+    } catch (error) {
+      setErroHistorico(`Nao foi possivel carregar o historico do mapa: ${error.message}`);
+    } finally {
+      setCarregandoHistorico(false);
     }
-    carregarAvariasLocais();
   }
 
   async function carregarVeiculos() {
@@ -195,10 +301,105 @@ export default function MapaAvariasPage({
     setFotos((prev) => prev.filter((foto) => foto.id !== fotoId));
   }
 
+  function selecionarFotoChecklist(checklist, foto, indice) {
+    const origemChecklist = chaveFotoChecklist(checklist, foto, indice);
+    setFotos((anteriores) => {
+      if (anteriores.some((item) => item.origemChecklist === origemChecklist)) {
+        return anteriores;
+      }
+      return [...anteriores, { ...foto, id: `checklist:${origemChecklist}`, origemChecklist }];
+    });
+  }
+
+  function alterarVeiculo(valor) {
+    if (valor.trim().toLowerCase() !== veiculoSelecionado.trim().toLowerCase()) {
+      if (fotos.some((foto) => foto.origemChecklist)) {
+        setMensagem('Fotos do checklist removidas da selecao porque o veiculo foi alterado.');
+      }
+      setFotos((anteriores) => anteriores.filter((foto) => !foto.origemChecklist));
+    }
+    setVeiculoSelecionado(valor);
+  }
+
+  function cancelarEdicao() {
+    setEditandoId(null);
+    setDescricao('');
+    setFotos([]);
+    setPrioridade('media');
+    setResponsavel('');
+  }
+
+  function editarAvaria(item) {
+    if (!canEditar || salvando) return;
+    if ((descricao.trim() || fotos.length > 0) &&
+      !window.confirm('Descartar as alteracoes atuais e editar esta avaria?')) return;
+
+    const prefixo = `Local no veiculo: ${item.zona}`;
+    const descricaoSalva = item.descricao || '';
+    setEditandoId(item.id);
+    setVeiculoSelecionado(item.veiculo);
+    setZonaSelecionada(ZONAS_VEICULO.find((zona) => zona.label === item.zona) || zonaSelecionada);
+    setDescricao(descricaoSalva.startsWith(prefixo) ? descricaoSalva.slice(prefixo.length).trim() : descricaoSalva);
+    setPrioridade(item.prioridade || 'media');
+    setResponsavel(item.responsavelRegistro || '');
+    setFotos(Array.isArray(item.fotos) ? item.fotos.map((foto) => ({ ...foto })) : []);
+    setMensagem('');
+    setErro('');
+  }
+
+  async function excluirAvaria(item) {
+    if (!canExcluir || salvando || carregandoHistorico || erroHistorico) return;
+    if (!window.confirm(`Excluir a avaria "${item.titulo}" do veiculo ${item.veiculo}? As fotos do checklist voltarao a ficar disponiveis se nao estiverem em outra area.`)) return;
+
+    setMensagem('');
+    setErro('');
+    setSalvando(true);
+    try {
+      if (hasSupabaseEnv && supabase) {
+        const { data, error } = await supabase.from('historico_avarias_mapa').delete().eq('id', item.id).select('id');
+        if (error) throw error;
+        if (data?.length !== 1) throw new Error('Registro nao encontrado ou exclusao nao autorizada.');
+        if (editandoId === item.id) cancelarEdicao();
+        setMensagem('Avaria excluida do historico do mapa.');
+        await carregarAvarias();
+        try {
+          await onRegistrarHistorico({
+            email: currentUserEmail,
+            acao: 'exclusao_mapa_avaria',
+            detalhes: `Avaria visual #${item.id} excluida (${item.veiculo})`
+          });
+        } catch (error) {
+          setErro(`A avaria foi excluida, mas falhou o registro da atividade: ${error.message}`);
+        }
+      } else {
+        const lista = avarias.filter((avaria) => avaria.id !== item.id);
+        localStorage.setItem(MAPA_AVARIAS_STORAGE_KEY, JSON.stringify(lista));
+        setAvarias(lista);
+        if (editandoId === item.id) cancelarEdicao();
+        setMensagem('Avaria excluida do historico local do mapa.');
+      }
+    } catch (error) {
+      setErro(`Falha ao excluir a avaria: ${error.message}`);
+    } finally {
+      setSalvando(false);
+    }
+  }
+
   async function onSubmitMapaAvaria(event) {
     event.preventDefault();
     setMensagem('');
     setErro('');
+
+    if (carregandoHistorico || erroHistorico) {
+      setErro('Carregue o historico do mapa antes de salvar.');
+      return;
+    }
+
+    const existente = editandoId === null ? null : avarias.find((item) => item.id === editandoId);
+    if (editandoId !== null && (!canEditar || !existente)) {
+      setErro('Avaria nao encontrada ou edicao nao autorizada.');
+      return;
+    }
 
     if (!veiculoSelecionado.trim()) {
       setErro('Informe ou selecione o veiculo.');
@@ -211,56 +412,63 @@ export default function MapaAvariasPage({
     }
 
     const payload = {
-      checklistId: null,
-      origem: 'manual',
       veiculo: veiculoSelecionado.trim(),
+      zona: zonaSelecionada.label,
       titulo: `[${zonaSelecionada.label}] ${descricao.trim() || 'Avaria fotografada'}`,
       descricao: `Local no veiculo: ${zonaSelecionada.label}${descricao.trim() ? `\n${descricao.trim()}` : ''}`,
-      status: 'aberta',
       prioridade,
       responsavelRegistro: responsavel.trim(),
-      responsavelTratativa: '',
-      dataOcorrencia: getTodayIsoDate(),
-      horarioOcorrencia: '',
-      turno: 'A',
-      turma: 'A',
-      previsaoResolucao: '',
-      dataResolucao: '',
-      observacaoTratativa: '',
+      dataOcorrencia: existente ? existente.dataOcorrencia : getTodayIsoDate(),
       fotos
     };
 
     setSalvando(true);
+    try {
+      if (hasSupabaseEnv && supabase) {
+        const tabela = supabase.from('historico_avarias_mapa');
+        const { data, error } = existente
+          ? await tabela.update({ ...toSupabaseMapaAvariaPayload(payload), atualizado_em: new Date().toISOString() })
+              .eq('id', existente.id).select('id')
+          : await tabela.insert(toSupabaseMapaAvariaPayload(payload));
+        if (error) throw error;
+        if (existente && data?.length !== 1) throw new Error('Registro nao encontrado ou edicao nao autorizada.');
 
-    if (hasSupabaseEnv && supabase) {
-      const { error } = await supabase.from('avarias_veiculos').insert(toSupabaseAvariaPayload(payload));
-
-      if (!error) {
-        setMensagem(`Avaria registrada em "${zonaSelecionada.label}" e enviada para Gestao de Avarias.`);
-        await onRegistrarHistorico({
-          email: currentUserEmail,
-          acao: 'cadastro_mapa_avaria',
-          detalhes: `Avaria visual em ${payload.veiculo} (${zonaSelecionada.label}), fotos: ${fotos.length}`
-        });
-        setDescricao('');
-        setFotos([]);
+        setMensagem(`Avaria ${existente ? 'atualizada' : 'registrada'} no historico visual de "${zonaSelecionada.label}".`);
+        if (existente) cancelarEdicao();
+        else {
+          setDescricao('');
+          setFotos([]);
+        }
         await carregarAvarias();
-        setSalvando(false);
-        return;
+        try {
+          await onRegistrarHistorico({
+            email: currentUserEmail,
+            acao: existente ? 'atualizacao_mapa_avaria' : 'cadastro_mapa_avaria',
+            detalhes: `Avaria visual em ${payload.veiculo} (${zonaSelecionada.label}), fotos: ${fotos.length}`
+          });
+        } catch (error) {
+          setErro(`A avaria foi salva, mas falhou o registro da atividade: ${error.message}`);
+        }
+      } else {
+        const agora = new Date().toISOString();
+        const nextId = avarias.length > 0 ? Math.max(...avarias.map((item) => Number(item.id) || 0)) + 1 : 1;
+        const lista = existente
+          ? avarias.map((item) => item.id === existente.id ? { ...item, ...payload, atualizadoEm: agora } : item)
+          : [{ id: nextId, ...payload, criadoEm: agora, atualizadoEm: agora }, ...avarias];
+        localStorage.setItem(MAPA_AVARIAS_STORAGE_KEY, JSON.stringify(lista));
+        setAvarias(lista);
+        setMensagem(`Avaria ${existente ? 'atualizada' : 'registrada'} no historico local de "${zonaSelecionada.label}".`);
+        if (existente) cancelarEdicao();
+        else {
+          setDescricao('');
+          setFotos([]);
+        }
       }
-      setErro(`Falha ao salvar no Supabase (${error.message}). Salvando localmente...`);
+    } catch (error) {
+      setErro(`Falha ao salvar a avaria: ${error.message}`);
+    } finally {
+      setSalvando(false);
     }
-
-    const agora = new Date().toISOString();
-    const nextId = avarias.length > 0 ? Math.max(...avarias.map((item) => Number(item.id) || 0)) + 1 : 1;
-    const nova = { id: nextId, ...payload, criadoEm: agora, atualizadoEm: agora };
-    const lista = [nova, ...avarias];
-    setAvarias(lista);
-    localStorage.setItem(AVARIAS_STORAGE_KEY, JSON.stringify(lista));
-    setMensagem(`Avaria registrada localmente em "${zonaSelecionada.label}".`);
-    setDescricao('');
-    setFotos([]);
-    setSalvando(false);
   }
 
   const avariasDoVeiculo = useMemo(() => {
@@ -271,6 +479,40 @@ export default function MapaAvariasPage({
     return avarias.filter((item) => (item.veiculo || '').trim().toLowerCase() === filtro);
   }, [avarias, veiculoSelecionado]);
 
+  const nomesVeiculos = useMemo(
+    () => Array.from(new Set([...veiculosCadastrados, ...checklists.map((item) => item.veiculo.trim()).filter(Boolean)])),
+    [veiculosCadastrados, checklists]
+  );
+
+  const fotosSalvas = useMemo(() => {
+    const salvas = new Map();
+    avarias.forEach((avaria) => {
+      (Array.isArray(avaria.fotos) ? avaria.fotos : []).forEach((foto) => {
+        if (foto?.origemChecklist) {
+          if (!salvas.has(foto.origemChecklist)) salvas.set(foto.origemChecklist, new Set());
+          salvas.get(foto.origemChecklist).add(foto.dataUrl);
+        }
+      });
+    });
+    return salvas;
+  }, [avarias]);
+
+  const fotosDisponiveis = useMemo(() => {
+    const veiculo = veiculoSelecionado.trim().toLowerCase();
+    if (!veiculo) return [];
+    return checklists
+      .filter((item) => !item.veiculo.trim() || item.veiculo.trim().toLowerCase() === veiculo)
+      .flatMap((checklist) =>
+        checklist.fotos.flatMap((foto, indice) => {
+          if (!foto?.dataUrl) return [];
+          const origemChecklist = chaveFotoChecklist(checklist, foto, indice);
+          const chaveAnterior = `${checklist.origem}:${checklist.id}:${indice}`;
+          if (fotosSalvas.has(origemChecklist) || fotosSalvas.get(chaveAnterior)?.has(foto.dataUrl)) return [];
+          return [{ checklist, foto, indice, origemChecklist }];
+        })
+      );
+  }, [checklists, veiculoSelecionado, fotosSalvas]);
+
   const contagemPorZona = useMemo(() => {
     const mapa = {};
     ZONAS_VEICULO.forEach((z) => {
@@ -278,12 +520,9 @@ export default function MapaAvariasPage({
     });
 
     avariasDoVeiculo.forEach((item) => {
-      if (item.status === 'resolvida') {
-        return;
-      }
       const texto = `${item.titulo} ${item.descricao}`.toLowerCase();
       ZONAS_VEICULO.forEach((z) => {
-        if (texto.includes(z.label.toLowerCase())) {
+        if (item.zona ? item.zona === z.label : texto.includes(z.label.toLowerCase())) {
           mapa[z.id] += 1;
         }
       });
@@ -293,7 +532,10 @@ export default function MapaAvariasPage({
 
   const avariasDaZonaSelecionada = useMemo(() => {
     const alvo = zonaSelecionada.label.toLowerCase();
-    return avariasDoVeiculo.filter((item) => `${item.titulo} ${item.descricao}`.toLowerCase().includes(alvo));
+    return avariasDoVeiculo.filter(
+      (item) =>
+        item.zona ? item.zona === zonaSelecionada.label : `${item.titulo} ${item.descricao}`.toLowerCase().includes(alvo)
+    );
   }, [avariasDoVeiculo, zonaSelecionada]);
 
   return (
@@ -303,13 +545,10 @@ export default function MapaAvariasPage({
           <div>
             <h2>Mapa Visual de Avarias do Veiculo</h2>
             <p>
-              Clique na parte do veiculo no diagrama abaixo para marcar o ponto da avaria e anexar fotos. Os registros
-              vao direto para a <Link to="/gestao-avarias">Gestao de Avarias</Link>.
+              Historico visual das avarias por veiculo. Clique em uma parte do diagrama para consultar ou registrar
+              um ponto. Selecione fotos dos checklists, nomeie-as e salve-as na area escolhida.
             </p>
           </div>
-          <Link to="/gestao-avarias" className="btn-secondary avarias-link-btn">
-            Abrir Gestao de Avarias
-          </Link>
         </div>
       </div>
 
@@ -323,10 +562,11 @@ export default function MapaAvariasPage({
               type="text"
               placeholder="Digite ou selecione o veiculo"
               value={veiculoSelecionado}
-              onChange={(event) => setVeiculoSelecionado(event.target.value)}
+              onChange={(event) => alterarVeiculo(event.target.value)}
+              disabled={editandoId !== null || salvando}
             />
             <datalist id="mapaVeiculosList">
-              {veiculosCadastrados.map((v) => (
+              {nomesVeiculos.map((v) => (
                 <option key={v} value={v} />
               ))}
             </datalist>
@@ -460,7 +700,65 @@ export default function MapaAvariasPage({
         </div>
 
         <div className="relatorio-form-card">
-          <h3>Registrar Avaria: {zonaSelecionada.label}</h3>
+          <h3>{editandoId !== null ? 'Editar' : 'Registrar'} Avaria: {zonaSelecionada.label}</h3>
+          {editandoId !== null && (
+            <p className="checklist-hint">
+              Altere a area no diagrama, os dados ou as fotos. O veiculo e a data original serao mantidos.
+            </p>
+          )}
+          <div className="checklist-fotos-box">
+            <h4>Fotos dos checklists</h4>
+            <p className="checklist-hint">
+              Selecione o veiculo e a area no mapa. Depois, escolha as fotos e informe seus nomes abaixo.
+              Apos salvar, as fotos ficam apenas no historico da area. Fotos de checklists sem veiculo identificado
+              aparecem para todos os veiculos ate serem salvas.
+            </p>
+            {erroChecklists && <p className="msg-err" role="alert">{erroChecklists}</p>}
+            {erroHistorico && (
+              <div role="alert">
+                <p className="msg-err">{erroHistorico}</p>
+                <button type="button" className="btn-secondary btn-small" onClick={() => void carregarAvarias()}>
+                  Tentar carregar historico novamente
+                </button>
+              </div>
+            )}
+            {carregandoChecklists || carregandoHistorico ? (
+              <p className="empty">Carregando fotos e historico...</p>
+            ) : erroHistorico ? (
+              <p className="empty">Carregue o historico para verificar quais fotos ja foram salvas.</p>
+            ) : !veiculoSelecionado.trim() ? (
+              <p className="empty">Informe um veiculo para consultar as fotos.</p>
+            ) : fotosDisponiveis.length === 0 ? (
+              <p className="empty">Nenhuma foto de checklist disponivel para este veiculo.</p>
+            ) : (
+              <div className="checklist-fotos-grid">
+                {fotosDisponiveis.map(({ checklist, foto, indice, origemChecklist }) => {
+                    const selecionada = fotos.some((item) => item.origemChecklist === origemChecklist);
+                    return (
+                      <article key={origemChecklist} className="checklist-foto-card">
+                        <button type="button" className="checklist-foto-thumb-btn" onClick={() => setFotoAmpliada(foto)}>
+                          <img src={foto.dataUrl} alt={foto.descricao || foto.nomeArquivo || 'Foto do checklist'} />
+                        </button>
+                        <p className="checklist-foto-desc">{foto.descricao || foto.nomeArquivo || 'Foto sem nome'}</p>
+                        <small>
+                          {checklist.veiculo || 'Veiculo nao identificado'} ·{' '}
+                          {checklist.dataReferencia ? formatDateOnly(checklist.dataReferencia) : 'Data nao informada'}
+                          {checklist.origem === 'local' ? ' · Local' : ''}
+                        </small>
+                        <button
+                          type="button"
+                          className="btn-secondary btn-small"
+                          disabled={selecionada || salvando}
+                          onClick={() => selecionarFotoChecklist(checklist, foto, indice)}
+                        >
+                          {selecionada ? 'Selecionada' : 'Selecionar foto'}
+                        </button>
+                      </article>
+                    );
+                  })}
+              </div>
+            )}
+          </div>
           <form className="form-grid relatorio-form" onSubmit={onSubmitMapaAvaria}>
             <label htmlFor="mapaPrioridade">Prioridade</label>
             <select id="mapaPrioridade" value={prioridade} onChange={(event) => setPrioridade(event.target.value)}>
@@ -505,7 +803,7 @@ export default function MapaAvariasPage({
                   multiple
                   onChange={onAdicionarFotos}
                   className="checklist-file-input"
-                  disabled={processandoFotos}
+                  disabled={processandoFotos || salvando}
                 />
               </div>
 
@@ -522,6 +820,19 @@ export default function MapaAvariasPage({
                       >
                         <img src={foto.dataUrl} alt={foto.descricao || `Foto ${index + 1}`} />
                       </button>
+                      <label htmlFor={`mapaFotoNome${index}`}>Nome da foto</label>
+                      <input
+                        id={`mapaFotoNome${index}`}
+                        type="text"
+                        placeholder="Nome da avaria na foto"
+                        value={foto.descricao || ''}
+                        onChange={(event) => {
+                          const nome = event.target.value;
+                          setFotos((anteriores) =>
+                            anteriores.map((item) => (item.id === foto.id ? { ...item, descricao: nome } : item))
+                          );
+                        }}
+                      />
                       <div className="checklist-foto-footer">
                         <span>{foto.nomeArquivo}</span>
                         <button type="button" className="btn-danger btn-small" onClick={() => removerFoto(foto.id)}>
@@ -535,9 +846,18 @@ export default function MapaAvariasPage({
             </div>
 
             <div className="form-actions">
-              <button type="submit" className="btn-primary" disabled={salvando || processandoFotos}>
-                {salvando ? 'Salvando...' : 'Salvar Avaria no Ponto'}
+              <button
+                type="submit"
+                className="btn-primary"
+                disabled={salvando || processandoFotos || carregandoHistorico || Boolean(erroHistorico)}
+              >
+                {salvando ? 'Salvando...' : editandoId !== null ? 'Salvar Alteracoes' : 'Salvar Avaria no Ponto'}
               </button>
+              {editandoId !== null && (
+                <button type="button" className="btn-secondary" onClick={cancelarEdicao} disabled={salvando}>
+                  Cancelar Edicao
+                </button>
+              )}
             </div>
           </form>
 
@@ -560,16 +880,36 @@ export default function MapaAvariasPage({
                       <small>{formatDateOnly(av.dataOcorrencia)}</small>
                     </div>
                     <div className="checklist-detalhe-item-right">
-                      {av.fotos?.length > 0 && (
+                      {av.fotos?.map((foto, index) => (
                         <button
+                          key={foto.id || index}
                           type="button"
                           className="btn-secondary btn-small"
-                          onClick={() => setFotoAmpliada(av.fotos[0])}
+                          onClick={() => setFotoAmpliada(foto)}
                         >
-                          Ver foto ({av.fotos.length})
+                          {foto.descricao || `Ver foto ${index + 1}`}
+                        </button>
+                      ))}
+                      {canEditar && (
+                        <button
+                          type="button"
+                          className="btn-secondary btn-small mapa-editar-btn"
+                          onClick={() => editarAvaria(av)}
+                          disabled={salvando || carregandoHistorico || Boolean(erroHistorico)}
+                        >
+                          Editar
                         </button>
                       )}
-                      <span className={`checklist-badge avaria-status-${av.status}`}>{av.status}</span>
+                      {canExcluir && (
+                        <button
+                          type="button"
+                          className="btn-danger btn-small mapa-excluir-btn"
+                          onClick={() => void excluirAvaria(av)}
+                          disabled={salvando || carregandoHistorico || Boolean(erroHistorico)}
+                        >
+                          Excluir
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -600,4 +940,3 @@ export default function MapaAvariasPage({
     </section>
   );
 }
-
