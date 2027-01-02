@@ -25,6 +25,14 @@ VITE_SUPABASE_ANON_KEY=SUA_CHAVE_ANON
 
 Sem essas variaveis, o app funciona em modo local usando `localStorage`.
 
+## Fotos do checklist no mapa de avarias
+
+No Mapa de Avarias, selecione o veiculo e a area do diagrama, escolha as fotos dos checklists, informe o nome de cada foto e salve a avaria. Depois de salvas, as fotos deixam de aparecer na selecao e ficam no historico da area escolhida. Fotos de checklists sem veiculo identificado aparecem para todos os veiculos ate serem salvas; confira sua origem antes de seleciona-las. O registro e uma copia independente no historico do mapa e nao altera o checklist nem a Gestao de Avarias.
+
+No historico da area, usuarios com acesso ao mapa e as permissoes especificas "Editar mapa de avarias" ou "Excluir mapa de avarias", configuradas pelo administrador, podem alterar ou remover registros. Essas permissoes sao independentes das demais telas. Ao excluir um registro ou retirar uma foto e salvar, a foto do checklist volta a ficar disponivel se nao estiver salva em outra area.
+
+Para salvar o mapa no Supabase, execute as atualizacoes de `acessos_sistema`, a criacao da tabela `historico_avarias_mapa` e suas politicas em [supabase.sql](supabase.sql) antes de atualizar a aplicacao. Na primeira execucao, usuarios que ja tinham acesso ao mapa conservam as permissoes de edicao e exclusao equivalentes as permissoes anteriores. Dados locais ficam apenas no navegador em que foram registrados.
+
 ## 3. Tabela usada
 
 Tabela: `equipamentos_mina`
